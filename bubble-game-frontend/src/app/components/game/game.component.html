@@ -1,0 +1,35 @@
+<div class="game-screen">
+  <app-header
+    [username]="state.username"
+    [accuracy]="state.accuracy"
+    [timeElapsed]="state.timeElapsedSec"
+  ></app-header>
+  <div class="bubbles-container">
+    <app-bubble
+      *ngFor="let bubble of bubbles"
+      [color]="bubble.color"
+      [size]="bubble.size"
+      [id]="bubble.id"
+      [top]="bubble.top"
+      [left]="bubble.left"
+      (click)="onBubbleClick(bubble.id)"
+    ></app-bubble>
+
+    <app-question-modal
+      *ngIf="showQuestionModal"
+      [question]="currentQuestion"
+      [timeLimit]="30"
+      (answerSelected)="onAnswerSelected($event)"
+      (skipQuestion)="onSkipQuestion()"
+    ></app-question-modal>
+  </div>
+  <div class="hud">
+    <div class="username">{{ username }}</div>
+    <div class="accuracy">
+      Accuracy: {{ accuracy }}%
+    </div>
+    <div class="time-elapsed">
+      Time: {{ timeElapsed }}s
+    </div>
+  </div>
+</div>
