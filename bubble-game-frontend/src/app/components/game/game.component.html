@@ -1,8 +1,8 @@
 <div class="game-screen">
   <app-header
     [username]="state.username"
-    [accuracy]="state.accuracy"
-    [timeElapsed]="state.timeElapsedSec"
+    [accuracy]="accuracy"
+    [timeElapsed]="timeElapsed"
   ></app-header>
   <div class="bubbles-container">
     <app-bubble
@@ -18,9 +18,10 @@
     <app-question-modal
       *ngIf="showQuestionModal"
       [question]="currentQuestion"
-      [timeLimit]="30"
+      [timeLimit]="currentQuestion.available_time_limit"
       (answerSelected)="onAnswerSelected($event)"
       (skipQuestion)="onSkipQuestion()"
+      (remainingTimeUpdate)="calculateTimeElapsed($event)"
     ></app-question-modal>
   </div>
   <div class="hud">

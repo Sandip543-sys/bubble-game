@@ -1,9 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-
+import { LoaderOverlayComponent } from './shared/loader/loader-overlay.component';
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, LoaderOverlayComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })

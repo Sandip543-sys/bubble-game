@@ -3,8 +3,8 @@ import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-bubble',
-  standalone: true,  // Add this if it's a standalone component
-  imports: [CommonModule], // Ensure this line is included
+  standalone: true,
+  imports: [CommonModule],
   templateUrl: './bubble.component.html',
   styleUrls: ['./bubble.component.scss']
 })
@@ -14,11 +14,20 @@ export class BubbleComponent implements OnInit {
   @Input() id: number = 0;
   @Input() top: number = 0;
   @Input() left: number = 0;
+
   isHovered: boolean = false;
+  bubbleGradient = '';
 
-  constructor() {}
-
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    // Create glossy gradient dynamically from input color
+    this.bubbleGradient = `
+      radial-gradient(
+        circle at 30% 30%,
+        rgba(255,255,255,0.9),
+        ${this.color} 60%
+      )
+    `;
+  }
 
   @HostListener('mouseenter') onHover() {
     this.isHovered = true;
@@ -29,6 +38,6 @@ export class BubbleComponent implements OnInit {
   }
 
   onClick() {
-    //alert('Bubble clicked!');
+    // visual feedback handled by CSS
   }
 }

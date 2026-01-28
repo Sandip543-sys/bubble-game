@@ -5,6 +5,7 @@ import { HeaderComponent } from '../header/header.component';
 import { GameStateService } from '../../state/game-state.service';
 import { QuestionModalComponent } from '../question-modal/question-modal.component';
 import { CommonModule } from '@angular/common';
+import { LoaderService } from '../../shared/loader/loader.service';
 
 @Component({
   selector: 'app-game',
@@ -15,7 +16,7 @@ import { CommonModule } from '@angular/common';
             CommonModule,
             HeaderComponent,
             QuestionModalComponent
-  ], // Ensure this is included
+  ],
 })
 export class GameComponent implements OnInit {
   username: string = '';
@@ -25,68 +26,147 @@ export class GameComponent implements OnInit {
   accuracy: number = 0;
   timeElapsed: number = 0;
   currentQuestion: any = null;
+  nextQuestion: any = null;
   showQuestionModal = false;
+  clickedBubbleId: number | null = null; // To track clicked bubble
+  totalQuestionsVisited: number = 0;
 
-  constructor(private gameService: GameService, public state: GameStateService) {}
+  constructor(private gameService: GameService, public state: GameStateService, private loader: LoaderService) {}
 
   ngOnInit(): void {
-    this.createBubbles();
+    this.loader.show();
+    this.gameService.getQuestion().subscribe((question) => {
+      this.nextQuestion = question;
+      this.loader.hide();
+      this.createBubbles(true,0);  // Initialize bubbles with fixed positions
+    });
   }
 
-  createBubbles() {
-  const bubbleCount = 5 + Math.floor(Math.random() * 4);
-  this.bubbles = Array.from({ length: bubbleCount }, (_, index) => ({
-    id: index,
-    color: `hsl(${Math.random() * 360}, 100%, 60%)`,
-    size: 50 + Math.random() * 30, // Random size between 50 and 80
-    top: `${Math.random() * 80}`,  // Random position
-    left: `${Math.random() * 80}`, // Random position
-  }));
-}
+  createBubbles(isInitial: boolean = false,newBubbleCount: number) {
+    let bubbleCount: number = 0;
+    if(isInitial) {
+     bubbleCount = 5 + Math.floor(Math.random() * 4);
+    } else {
+     bubbleCount = newBubbleCount;
+     //console.log('Adding', bubbleCount, 'new bubbles');
+    }
+    const existingBubbleIds = this.bubbles.map(bubble => bubble.id);
+    const newBubbles = [];
+
+    for (let i = 0; i < bubbleCount; i++) {
+      const newBubble = {
+        id: this.bubbles.length + i,
+        color: `hsl(${Math.random() * 360}, 100%, 60%)`,
+        size: 50 + Math.random() * 30,
+        top: `${Math.random() * 80}`,
+        left: `${Math.random() * 80}`
+      };
+      //console.log('Creating bubble:', newBubble);
+      if (isInitial) {
+        // Check for overlap on initial creation and prevent it
+        let isOverlapping= false;
+        do {
+          isOverlapping = false;
+          //console.log('Checking overlaps for bubble:', newBubble);
+          for (const bubble of this.bubbles) {
+            if (this.checkOverlap(newBubble, bubble)) {
+              isOverlapping = true;
+              break;
+            }
+          }
+          if (isOverlapping) {
+            newBubble.top = `${Math.random() * 80}`;
+            newBubble.left = `${Math.random() * 80}`;
+          }
+        } while (isOverlapping);
+      }
+
+      newBubbles.push(newBubble);
+    }
+    //console.log('Created bubbles:', newBubbles);
+
+    this.bubbles = [...this.bubbles, ...newBubbles];
+    //console.log('Total bubbles after addition:', this.bubbles.length);
+  }
+
+  checkOverlap(bubble1: any, bubble2: any) {
+    const distanceX = Math.abs(parseFloat(bubble1.left) - parseFloat(bubble2.left));
+    const distanceY = Math.abs(parseFloat(bubble1.top) - parseFloat(bubble2.top));
+    const minDistance = Math.max(bubble1.size, bubble2.size)/2;
+    return distanceX < minDistance && distanceY < minDistance;
+  }
 
   onBubbleClick(bubbleId: number) {
+    this.totalQuestionsVisited++;
+    this.clickedBubbleId = bubbleId; // Store the ID of the clicked bubble
+    this.currentQuestion = JSON.parse(JSON.stringify(this.nextQuestion));
+    this.showQuestionModal = true;
+    this.nextQuestion = null;
     this.gameService.getQuestion().subscribe((question) => {
-      this.currentQuestion = question;
-      this.showQuestionModal = true;
+      this.nextQuestion = question;   
     });
   }
 
   onAnswerSelected(answer: string) {
-    // Handle answer logic
-    const correctAnswer = this.currentQuestion.correct_answer;
-    if (answer === correctAnswer) {
+    if(answer === 'timeout') {
+     // console.log('Time out! No answer selected.');
+      this.onSkipQuestion();
+      return;
+    } 
+    const correctAnswerIndex = this.currentQuestion.correct_answer;
+    const correctAnswerText = this.currentQuestion[`answer_${correctAnswerIndex}`];
+
+    if (answer === correctAnswerText) {
+      //console.log('Correct answer!');
       this.points++;
-      this.removeBubble();
+      this.removeBubble(); // Remove the exact bubble that was clicked
     } else {
+      //console.log('Wrong answer!');
       this.points--;
-      this.addBubble();
+      this.createBubbles(false,2); // Add 2 new bubbles for wrong answer
+      //console.log('Correct answer was:', correctAnswerText);
     }
+
     this.state.recomputeAccuracy();
     this.showQuestionModal = false; // Hide modal after selection
-    this.createBubbles(); // Recreate bubbles after each question
+    this.updateAccuracy();
+    this.checkGameStatus();
   }
 
   onSkipQuestion() {
-    this.points = Math.max(0, this.points);
-    this.addBubble(); // Add penalty bubble
+    //this.points = Math.max(0, this.points);
+    this.createBubbles(false,1); // Add 1 new bubble on skip
     this.showQuestionModal = false; // Hide modal
-    this.createBubbles(); // Recreate bubbles
+    this.updateAccuracy();
+    this.checkGameStatus();
+  }
+
+  calculateTimeElapsed(seconds: number) {
+    this.timeElapsed += (this.currentQuestion.available_time_limit - seconds);
   }
 
   addBubble() {
-    this.bubbles.push({
-      id: this.bubbles.length,
-      color: `hsl(${Math.random() * 360}, 100%, 60%)`,
-      size: 50 + Math.random() * 30,
-    });
+    this.createBubbles(false,0); // Adds 1 new bubble
   }
 
   removeBubble() {
-    this.bubbles.pop();
+    if (this.clickedBubbleId !== null) {
+      // Find and remove the bubble with the clicked ID
+      const bubbleIndex = this.bubbles.findIndex(bubble => bubble.id === this.clickedBubbleId);
+      if (bubbleIndex !== -1) {
+        this.bubbles.splice(bubbleIndex, 1); // Remove the exact bubble
+      }
+      this.clickedBubbleId = null; // Reset clicked bubble ID
+    }
   }
 
   updateAccuracy() {
-    this.accuracy = Math.max(0, Math.floor((this.points / this.bubbles.length) * 100));
+    if(this.points <= 0) {
+      this.accuracy = 0;
+      return;
+    } 
+    this.accuracy = Math.floor((this.points / this.totalQuestionsVisited) * 100);
+    console.log('Updated accuracy:', this.accuracy);
   }
 
   checkGameStatus() {
